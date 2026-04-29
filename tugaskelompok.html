@@ -1,0 +1,139 @@
+<!DOCTYPE html> 
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro To-Do App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Pro To-Do List</h2>
+
+    <div class="input-group">
+        <input type="text" id="taskInput" placeholder="Tugas...">
+        <input type="datetime-local" id="deadlineInput">
+        <button onclick="addTask()">Tambah</button>
+    </div>
+
+    <ul id="taskList"></ul>
+</div>
+
+<script>
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+// audio
+const sound = new Audio("notifikasi.wav");
+const checksound = new Audio("tugas-selesai.mp3");
+const deletesound = new Audio("tugas-dihapus.mp3");
+
+// biar ga delay
+sound.preload = "auto";
+checksound.preload = "auto";
+deletesound.preload = "auto";
+
+// unlock audio setelah user klik pertama
+document.body.addEventListener("click", () => {
+    sound.play().then(() => {
+        sound.pause();
+        sound.currentTime = 0;
+    }).catch(() => {});
+}, { once: true });
+
+function saveTasks() {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+function renderTasks() {
+    const list = document.getElementById("taskList");
+    list.innerHTML = "";
+
+    tasks.forEach((task, index) => {
+        let li = document.createElement("li");
+
+        li.innerHTML = `
+            <div>
+                <input type="checkbox" ${task.done ? "checked" : ""} onchange="toggleDone(${index})">
+                <span class="${task.done ? 'done' : ''}">${task.text}</span>
+                <small> ${new Date(task.deadline).toLocaleString()}</small>
+            </div>
+            <button onclick="deleteTask(${index})">✕</button>
+        `;
+
+        list.appendChild(li);
+    });
+}
+
+function addTask() {
+    let text = document.getElementById("taskInput").value;
+    let deadline = document.getElementById("deadlineInput").value;
+
+    if (!text || !deadline) return;
+
+    tasks.push({
+        text,
+        deadline,
+        done: false,
+        notified: false
+    });
+
+    sound.currentTime = 0;
+    sound.play().catch(() => {});
+    alert("Tugas berhasil ditambahkan!");
+
+    saveTasks();
+    renderTasks();
+    document.getElementById("taskInput").value = "";
+}
+
+function deleteTask(index) {
+    deletesound.currentTime = 0;
+    deletesound.play();
+
+    tasks.splice(index, 1);
+    saveTasks();
+    renderTasks();
+}
+
+function toggleDone(index) {
+    tasks[index].done = !tasks[index].done;
+
+    // bunyi kalau tugas dicentang(selesai)
+    if (tasks[index].done) {
+        checksound.currentTime = 0;
+        checksound.play();
+    }
+
+    saveTasks();
+    renderTasks();
+}
+
+// NOTIFIKASI  + SUARA (sinkron)
+function checkNotifications() {
+    let now = new Date();
+
+    tasks.forEach(task => {
+        let deadline = new Date(task.deadline);
+
+        if (!task.notified && !task.done && deadline <= now) {
+
+            // reset biar selalu bunyi dari awal
+            sound.currentTime = 0;
+            sound.play().catch(() => {});
+            // notif muncul besamaan
+            alert("Tugas: " + task.text + " sudah jatuh tempo!");
+
+            task.notified = true;
+        }
+    });
+
+    saveTasks();
+}
+
+setInterval(checkNotifications, 3000);
+
+// load awal
+renderTasks();
+</script>
